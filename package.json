@@ -1,0 +1,8 @@
+{
+  "name": "cv-tailor",
+  "version": "1.0.0",
+  "scripts": {
+    "build": "cd frontend && npm install && npm run build && cd ../backend && npm install && npx prisma generate && npx prisma db push",
+    "start": "node backend/server.js"
+  }
+}
