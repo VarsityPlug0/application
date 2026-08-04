@@ -2,6 +2,7 @@ const express = require('express');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
+const axios = require('axios');
 const { PrismaClient } = require('@prisma/client');
 const { parseFile } = require('../services/parser');
 
@@ -21,6 +22,15 @@ const upload = multer({
   },
 });
 
+const imageUpload = multer({
+  dest: 'uploads/',
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    if (file.mimetype.startsWith('image/')) cb(null, true);
+    else cb(new Error('Only image files are allowed'));
+  },
+});
+
 // Upload and parse a CV file
 router.post('/upload', upload.single('cv'), async (req, res) => {
   try {
@@ -37,6 +47,55 @@ router.post('/upload', upload.single('cv'), async (req, res) => {
     res.json({ id: cv.id, name: cv.name, preview: text.substring(0, 500) });
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+// Extract CV text from an image using vision AI
+router.post('/image', imageUpload.single('cv'), async (req, res) => {
+  try {
+    if (!req.file) return res.status(400).json({ error: 'No image uploaded' });
+
+    const imageData = fs.readFileSync(req.file.path);
+    const base64 = imageData.toString('base64');
+    const mimeType = req.file.mimetype || 'image/jpeg';
+    fs.unlinkSync(req.file.path);
+
+    const response = await axios.post(
+      'https://openrouter.ai/api/v1/chat/completions',
+      {
+        model: 'google/gemini-flash-1.5',
+        messages: [{
+          role: 'user',
+          content: [
+            {
+              type: 'image_url',
+              image_url: { url: `data:${mimeType};base64,${base64}` },
+            },
+            {
+              type: 'text',
+              text: 'Extract all text from this CV/resume image exactly as it appears. Preserve the structure, headings, bullet points, and formatting as plain text. Output only the extracted CV text, nothing else.',
+            },
+          ],
+        }],
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+          'Content-Type': 'application/json',
+        },
+      }
+    );
+
+    const text = response.data.choices[0].message.content.trim();
+    const name = req.body.name || 'CV from Image';
+
+    const cv = await prisma.masterCV.create({
+      data: { name, content: text, fileName: req.file.originalname || 'image' },
+    });
+
+    res.json({ id: cv.id, name: cv.name, preview: text.substring(0, 500) });
+  } catch (err) {
+    res.status(500).json({ error: err.response?.data?.error?.message || err.message });
   }
 });
 

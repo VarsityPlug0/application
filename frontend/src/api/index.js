@@ -4,6 +4,7 @@ const api = axios.create({ baseURL: '/api' })
 
 export const cvApi = {
   upload: (formData) => api.post('/cv/upload', formData),
+  uploadImage: (formData) => api.post('/cv/image', formData),
   saveText: (name, content) => api.post('/cv/text', { name, content }),
   list: () => api.get('/cv'),
   get: (id) => api.get(`/cv/${id}`),
