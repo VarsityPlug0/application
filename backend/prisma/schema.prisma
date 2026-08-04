@@ -7,30 +7,47 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+model User {
+  id           Int           @id @default(autoincrement())
+  email        String        @unique
+  name         String
+  passwordHash String
+  role         String        @default("user")
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  cvs          MasterCV[]
+  applications Application[]
+}
+
 model MasterCV {
-  id        Int      @id @default(autoincrement())
-  name      String
-  content   String   // plain text extracted from CV
-  fileName  String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id           Int           @id @default(autoincrement())
+  name         String
+  content      String
+  fileName     String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  userId       Int?
+  user         User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
   applications Application[]
 }
 
 model Application {
-  id            Int      @id @default(autoincrement())
-  jobTitle      String
-  company       String
-  jobUrl        String?
+  id             Int       @id @default(autoincrement())
+  jobTitle       String
+  company        String
+  jobUrl         String?
   jobDescription String
-  tailoredCV    String?  // JSON string of sections
-  coverLetter   String?
-  matchScore    Int?     // 0-100
-  status        String   @default("draft") // draft, applied, interview, offer, rejected
-  notes         String?
-  appliedAt     DateTime?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-  masterCVId    Int?
-  masterCV      MasterCV? @relation(fields: [masterCVId], references: [id])
+  tailoredCV     String?
+  coverLetter    String?
+  matchScore     Int?
+  status         String    @default("draft")
+  notes          String?
+  photoData      String?
+  appliedAt      DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  masterCVId     Int?
+  masterCV       MasterCV? @relation(fields: [masterCVId], references: [id], onDelete: SetNull)
+  userId         Int?
+  user           User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

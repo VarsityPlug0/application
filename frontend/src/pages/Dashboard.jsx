@@ -3,25 +3,33 @@ import { Link } from 'react-router-dom'
 import { PlusCircle, FileText, Trash2, CheckSquare, Square, X } from 'lucide-react'
 import { applicationsApi } from '../api'
 import ApplicationCard from '../components/ApplicationCard'
+import ConfirmModal from '../components/ConfirmModal'
 
 export default function Dashboard() {
-  const [apps, setApps]           = useState([])
-  const [loading, setLoading]     = useState(true)
-  const [filter, setFilter]       = useState('all')
-  const [selected, setSelected]   = useState(new Set())
+  const [apps, setApps]             = useState([])
+  const [loading, setLoading]       = useState(true)
+  const [error, setError]           = useState('')
+  const [filter, setFilter]         = useState('all')
+  const [selected, setSelected]     = useState(new Set())
   const [selectMode, setSelectMode] = useState(false)
-  const [deleting, setDeleting]   = useState(false)
+  const [deleting, setDeleting]     = useState(false)
+  const [confirm, setConfirm]       = useState(null) // { type: 'single'|'bulk', id? }
 
   useEffect(() => {
-    applicationsApi.list().then(({ data }) => {
-      setApps(data)
-      setLoading(false)
-    })
+    applicationsApi.list()
+      .then(({ data }) => setApps(data))
+      .catch(() => setError('Failed to load applications. Please refresh.'))
+      .finally(() => setLoading(false))
   }, [])
 
   const handleStatusChange = async (id, status) => {
-    await applicationsApi.update(id, { status })
-    setApps(prev => prev.map(a => a.id === id ? { ...a, status } : a))
+    const prev = apps.find(a => a.id === id)
+    setApps(apps => apps.map(a => a.id === id ? { ...a, status } : a))
+    try {
+      await applicationsApi.update(id, { status })
+    } catch {
+      setApps(apps => apps.map(a => a.id === id ? { ...a, status: prev.status } : a))
+    }
   }
 
   const handleDelete = async (id) => {
@@ -31,14 +39,16 @@ export default function Dashboard() {
   }
 
   const handleDeleteSelected = async () => {
-    if (!selected.size) return
-    if (!confirm(`Delete ${selected.size} application${selected.size > 1 ? 's' : ''}?`)) return
     setDeleting(true)
-    await Promise.all([...selected].map(id => applicationsApi.delete(id)))
-    setApps(prev => prev.filter(a => !selected.has(a.id)))
-    setSelected(new Set())
-    setSelectMode(false)
-    setDeleting(false)
+    try {
+      await Promise.all([...selected].map(id => applicationsApi.delete(id)))
+      setApps(prev => prev.filter(a => !selected.has(a.id)))
+      setSelected(new Set())
+      setSelectMode(false)
+    } finally {
+      setDeleting(false)
+      setConfirm(null)
+    }
   }
 
   const toggleSelect = (id) => {
@@ -65,7 +75,13 @@ export default function Dashboard() {
   const filtered = filter === 'all' ? apps : apps.filter(a => a.status === filter)
   const allVisibleSelected = filtered.length > 0 && filtered.every(a => selected.has(a.id))
 
-  if (loading) return <div className="flex justify-center py-20"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-600"></div></div>
+  if (loading) {
+    return <div className="flex justify-center py-20"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-600" /></div>
+  }
+
+  if (error) {
+    return <div className="text-center py-20 text-red-500">{error}</div>
+  }
 
   return (
     <div>
@@ -73,7 +89,7 @@ export default function Dashboard() {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-2xl font-bold">Applications</h1>
-          <p className="text-gray-500 text-sm">{apps.length} total applications</p>
+          <p className="text-gray-500 text-sm">{apps.length} total</p>
         </div>
         <div className="flex items-center gap-2">
           {apps.length > 0 && !selectMode && (
@@ -94,21 +110,16 @@ export default function Dashboard() {
       {selectMode && (
         <div className="flex items-center gap-3 mb-4 p-3 bg-brand-50 border border-brand-200 rounded-xl">
           <button onClick={toggleSelectAll} className="flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:text-brand-900">
-            {allVisibleSelected
-              ? <CheckSquare className="w-4 h-4" />
-              : <Square className="w-4 h-4" />
-            }
+            {allVisibleSelected ? <CheckSquare className="w-4 h-4" /> : <Square className="w-4 h-4" />}
             {allVisibleSelected ? 'Deselect all' : 'Select all'}
           </button>
-
           <span className="text-sm text-gray-500">
             {selected.size > 0 ? `${selected.size} selected` : 'Click cards to select'}
           </span>
-
           <div className="ml-auto flex items-center gap-2">
             {selected.size > 0 && (
               <button
-                onClick={handleDeleteSelected}
+                onClick={() => setConfirm({ type: 'bulk' })}
                 disabled={deleting}
                 className="flex items-center gap-1.5 bg-red-500 hover:bg-red-600 disabled:opacity-50 text-white text-sm font-medium px-3 py-1.5 rounded-lg transition-colors"
               >
@@ -127,10 +138,10 @@ export default function Dashboard() {
       {apps.length > 0 && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
           {[
-            { label: 'Applied',   key: 'applied',   color: 'text-blue-600 bg-blue-50'   },
+            { label: 'Applied',   key: 'applied',   color: 'text-blue-600 bg-blue-50'    },
             { label: 'Interview', key: 'interview', color: 'text-purple-600 bg-purple-50' },
             { label: 'Offer',     key: 'offer',     color: 'text-green-600 bg-green-50'  },
-            { label: 'Rejected',  key: 'rejected',  color: 'text-red-600 bg-red-50'     },
+            { label: 'Rejected',  key: 'rejected',  color: 'text-red-600 bg-red-50'      },
           ].map(({ label, key, color }) => (
             <div key={key} className={`card p-4 ${color}`}>
               <div className="text-2xl font-bold">{counts[key] || 0}</div>
@@ -146,7 +157,9 @@ export default function Dashboard() {
           <button
             key={s}
             onClick={() => setFilter(s)}
-            className={`px-3 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition-colors ${filter === s ? 'bg-brand-600 text-white' : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'}`}
+            className={`px-3 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition-colors ${
+              filter === s ? 'bg-brand-600 text-white' : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
+            }`}
           >
             {s === 'all' ? `All (${apps.length})` : `${s.charAt(0).toUpperCase() + s.slice(1)} (${counts[s] || 0})`}
           </button>
@@ -173,10 +186,22 @@ export default function Dashboard() {
               selectMode={selectMode}
               onSelect={toggleSelect}
               onStatusChange={handleStatusChange}
-              onDelete={handleDelete}
+              onDelete={(id) => setConfirm({ type: 'single', id })}
             />
           ))}
         </div>
+      )}
+
+      {confirm && (
+        <ConfirmModal
+          message={
+            confirm.type === 'bulk'
+              ? `Delete ${selected.size} application${selected.size > 1 ? 's' : ''}? This cannot be undone.`
+              : 'Delete this application? This cannot be undone.'
+          }
+          onConfirm={confirm.type === 'bulk' ? handleDeleteSelected : async () => { await handleDelete(confirm.id); setConfirm(null) }}
+          onCancel={() => setConfirm(null)}
+        />
       )}
     </div>
   )

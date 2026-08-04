@@ -9,10 +9,10 @@ import { aiApi, applicationsApi } from '../api'
 export default function NewApplication() {
   const navigate = useNavigate()
   const [selectedCV, setSelectedCV] = useState(null)
-  const [jobData, setJobData] = useState(null)
-  const [photo, setPhoto] = useState(null)
-  const [loading, setLoading] = useState(false)
-  const [step, setStep] = useState('')
+  const [jobData, setJobData]       = useState(null)
+  const [photo, setPhoto]           = useState(null)
+  const [loading, setLoading]       = useState(false)
+  const [step, setStep]             = useState('')
 
   const canAnalyze = selectedCV && jobData?.description?.trim().length > 50
 
@@ -32,9 +32,12 @@ export default function NewApplication() {
       setStep('Analyzing CV match...')
       const { data: analysis } = await aiApi.analyze(selectedCV.id, jobData.description)
 
-      await applicationsApi.update(app.id, { matchScore: analysis.score })
+      // Save match score and photo server-side (no localStorage)
+      await applicationsApi.update(app.id, {
+        matchScore: analysis.score,
+        ...(photo ? { photoData: photo } : {}),
+      })
 
-      if (photo) localStorage.setItem(`photo_${app.id}`, photo)
       navigate(`/review/${app.id}`, { state: { analysis, jobData, cvId: selectedCV.id } })
     } catch (err) {
       alert('Error: ' + (err.response?.data?.error || err.message))

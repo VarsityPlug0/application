@@ -23,7 +23,7 @@ export default function ApplicationCard({ app, onStatusChange, onDelete, selecte
       onClick={handleCardClick}
       className={`card hover:shadow-md transition-all cursor-pointer relative ${selected ? 'ring-2 ring-brand-500 bg-brand-50' : ''}`}
     >
-      {/* Checkbox — shown in select mode or on hover */}
+      {/* Checkbox */}
       <div
         onClick={(e) => { e.stopPropagation(); onSelect(app.id) }}
         className={`absolute top-3 right-3 w-5 h-5 rounded border-2 flex items-center justify-center transition-all
@@ -47,7 +47,7 @@ export default function ApplicationCard({ app, onStatusChange, onDelete, selecte
             <span className="truncate">{app.company}</span>
           </div>
         </div>
-        {app.matchScore && (
+        {app.matchScore != null && (
           <div className={`text-sm font-bold ml-2 shrink-0 ${app.matchScore >= 75 ? 'text-green-600' : app.matchScore >= 50 ? 'text-yellow-600' : 'text-red-500'}`}>
             {app.matchScore}%
           </div>
@@ -72,7 +72,7 @@ export default function ApplicationCard({ app, onStatusChange, onDelete, selecte
 
         {!selectMode && (
           <button
-            onClick={(e) => { e.stopPropagation(); if (confirm('Delete this application?')) onDelete(app.id) }}
+            onClick={(e) => { e.stopPropagation(); onDelete(app.id) }}
             className="text-xs text-red-400 hover:text-red-600 ml-2"
           >
             Delete

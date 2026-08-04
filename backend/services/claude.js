@@ -1,6 +1,6 @@
 const axios = require('axios');
 
-const openrouter = axios.create({
+const client = axios.create({
   baseURL: 'https://api.deepseek.com/v1',
   headers: {
     'Authorization': `Bearer ${process.env.DEEPSEEK_API_KEY}`,
@@ -11,12 +11,21 @@ const openrouter = axios.create({
 const MODEL = 'deepseek-chat';
 
 async function chat(prompt, maxTokens = 2000) {
-  const response = await openrouter.post('/chat/completions', {
+  const response = await client.post('/chat/completions', {
     model: MODEL,
     max_tokens: maxTokens,
     messages: [{ role: 'user', content: prompt }],
   });
   return response.data.choices[0].message.content.trim();
+}
+
+function parseJSON(text, label) {
+  const clean = text.replace(/```json|```/g, '').trim();
+  try {
+    return JSON.parse(clean);
+  } catch {
+    throw new Error(`AI returned invalid JSON for ${label}. Try again.`);
+  }
 }
 
 async function analyzeMatch(cvText, jobDescription) {
@@ -31,19 +40,21 @@ ${jobDescription}
 Respond with valid JSON only (no markdown, no explanation):
 {
   "score": <number 0-100>,
-  "strengths": ["<matching strength 1>", "<matching strength 2>", ...],
-  "gaps": ["<missing skill/requirement 1>", ...],
-  "keywords": ["<important keyword from JD that should appear in CV>", ...],
+  "strengths": ["<matching strength 1>", "<matching strength 2>"],
+  "gaps": ["<missing skill/requirement 1>"],
+  "keywords": ["<important keyword from JD that should appear in CV>"],
   "summary": "<2-3 sentence summary of fit>"
 }`, 2000);
 
-  const clean = text.replace(/```json|```/g, '').trim();
-  return JSON.parse(clean);
+  return parseJSON(text, 'analyzeMatch');
 }
 
 async function tailorCV(cvText, jobDescription, matchAnalysis) {
+  const gaps = matchAnalysis?.gaps?.join(', ') || '';
+  const keywords = matchAnalysis?.keywords?.join(', ') || '';
+
   const text = await chat(`You are an expert CV writer. Rewrite the CV to better match this job description.
-Keep all facts truthful - only rephrase, reorder, and emphasize relevant experience.
+Keep all facts truthful — only rephrase, reorder, and emphasise relevant experience.
 Add relevant keywords naturally. Do NOT invent experience.
 
 ORIGINAL CV:
@@ -52,8 +63,8 @@ ${cvText}
 JOB DESCRIPTION:
 ${jobDescription}
 
-GAPS TO ADDRESS (if genuinely applicable): ${matchAnalysis.gaps.join(', ')}
-KEYWORDS TO INCLUDE: ${matchAnalysis.keywords.join(', ')}
+GAPS TO ADDRESS (if genuinely applicable): ${gaps}
+KEYWORDS TO INCLUDE: ${keywords}
 
 Respond with valid JSON only (no markdown):
 {
@@ -79,8 +90,7 @@ Respond with valid JSON only (no markdown):
   ]
 }`, 4000);
 
-  const clean = text.replace(/```json|```/g, '').trim();
-  return JSON.parse(clean);
+  return parseJSON(text, 'tailorCV');
 }
 
 async function generateCoverLetter(cvText, jobDescription, jobTitle, company) {
@@ -124,7 +134,7 @@ STEP 1 — UNDERSTAND: Read the request carefully. Determine:
 - What is the exact thing being replaced/changed? Find ALL occurrences across ALL sections.
 
 STEP 2 — EXECUTE across EVERY relevant section:
-- For GLOBAL requests: go through EACH section one by one and apply the change. Do NOT skip any section including Professional Summary, Work Experience, Skills, References, or any other.
+- For GLOBAL requests: go through EACH section one by one and apply the change. Do NOT skip any section.
 - For replacements: find and replace EVERY single occurrence of the target word/phrase — not just some. Zero exceptions.
 - Use strong action verbs (Led, Delivered, Resolved, Implemented, Optimised)
 - Be specific and concise — no filler words
@@ -136,7 +146,7 @@ STEP 3 — CROSS-CHECK before responding:
 - For replacements: re-read your output and search for any remaining instances of the original word/phrase. If ANY remain, fix them before responding.
 - Does the result fully satisfy the request? If it said "all" or "every" — confirm every section was touched.
 - Is the content professional, well-structured, and free of grammar issues?
-- Did you include ALL changed sections in updatedSections? A global change will typically return multiple sections.
+- Did you include ALL changed sections in updatedSections?
 If anything is off, fix it before producing the final JSON.
 
 ## RESPONSE FORMAT
@@ -145,7 +155,7 @@ CONTENT CHANGE → respond with JSON only:
 {"reply":"<brief explanation of what you did and why, mentioning every section you changed>","updatedSections":[{"title":"<exact section title>","tailored":"<FULL complete updated text — never truncate>","changes":"<what specifically changed in this section>"},...]}
 
 Rules:
-- Include EVERY section that changed — if a global change touched 4 sections, return all 4.
+- Include EVERY section that changed.
 - "tailored" must be the COMPLETE text of the section, not a summary or partial.
 - For NEW sections not yet in the CV, include them too with the new content.
 - Never truncate with "..." or "[rest of section]" — write the full text.
@@ -161,19 +171,18 @@ Always respond with valid JSON only. No markdown fences. No extra text outside J
 
   const messages = [
     { role: 'system', content: systemMsg },
-    ...history.map(h => ({ role: h.role, content: h.content })),
+    ...history,
     { role: 'user', content: message },
   ];
 
-  const response = await openrouter.post('/chat/completions', {
+  const response = await client.post('/chat/completions', {
     model: MODEL,
     max_tokens: 4000,
     messages,
   });
 
-  const raw = response.data.choices[0].message.content.trim()
-    .replace(/```json|```/g, '').trim();
-  return JSON.parse(raw);
+  const raw = response.data.choices[0].message.content.trim();
+  return parseJSON(raw, 'chatWithCV');
 }
 
 module.exports = { analyzeMatch, tailorCV, generateCoverLetter, chatWithCV };
