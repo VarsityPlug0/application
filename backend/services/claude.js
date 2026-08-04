@@ -1,27 +1,33 @@
 const axios = require('axios');
 
-const client = axios.create({
-  baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai/',
-  headers: {
-    'Authorization': `Bearer ${process.env.GOOGLE_API_KEY}`,
-    'Content-Type': 'application/json',
-  },
-});
+const MODEL = 'gemini-flash-latest';
+const BASE  = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
 
-const MODEL = 'gemini-2.0-flash';
+async function callGemini(messages, maxTokens = 2000) {
+  // Convert OpenAI-style messages to Gemini native format
+  const systemMsg = messages.find(m => m.role === 'system');
+  const contents  = messages
+    .filter(m => m.role !== 'system')
+    .map(m => ({
+      role: m.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: m.content }],
+    }));
 
-async function chat(prompt, maxTokens = 2000, messages = null) {
   const body = {
-    model: MODEL,
-    max_tokens: maxTokens,
-    messages: messages || [{ role: 'user', content: prompt }],
+    contents,
+    generationConfig: { maxOutputTokens: maxTokens },
+    ...(systemMsg ? { systemInstruction: { parts: [{ text: systemMsg.content }] } } : {}),
   };
 
   let delay = 8000;
   for (let attempt = 1; attempt <= 4; attempt++) {
     try {
-      const response = await client.post('chat/completions', body);
-      return response.data.choices[0].message.content.trim();
+      const response = await axios.post(
+        `${BASE}?key=${process.env.GOOGLE_API_KEY}`,
+        body,
+        { headers: { 'Content-Type': 'application/json' }, timeout: 60000 }
+      );
+      return response.data.candidates[0].content.parts[0].text.trim();
     } catch (err) {
       if (err.response?.status === 429 && attempt < 4) {
         await new Promise(r => setTimeout(r, delay));
@@ -31,6 +37,10 @@ async function chat(prompt, maxTokens = 2000, messages = null) {
       }
     }
   }
+}
+
+async function chat(prompt, maxTokens = 2000) {
+  return callGemini([{ role: 'user', content: prompt }], maxTokens);
 }
 
 function parseJSON(text, label) {
@@ -189,7 +199,7 @@ Always respond with valid JSON only. No markdown fences. No extra text outside J
     { role: 'user', content: message },
   ];
 
-  const raw = await chat(null, 4000, messages);
+  const raw = await callGemini(messages, 4000);
   return parseJSON(raw, 'chatWithCV');
 }
 
