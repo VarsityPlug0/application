@@ -10,13 +10,27 @@ const client = axios.create({
 
 const MODEL = 'gemini-2.0-flash';
 
-async function chat(prompt, maxTokens = 2000) {
-  const response = await client.post('chat/completions', {
+async function chat(prompt, maxTokens = 2000, messages = null) {
+  const body = {
     model: MODEL,
     max_tokens: maxTokens,
-    messages: [{ role: 'user', content: prompt }],
-  });
-  return response.data.choices[0].message.content.trim();
+    messages: messages || [{ role: 'user', content: prompt }],
+  };
+
+  let delay = 8000;
+  for (let attempt = 1; attempt <= 4; attempt++) {
+    try {
+      const response = await client.post('chat/completions', body);
+      return response.data.choices[0].message.content.trim();
+    } catch (err) {
+      if (err.response?.status === 429 && attempt < 4) {
+        await new Promise(r => setTimeout(r, delay));
+        delay *= 2;
+      } else {
+        throw err;
+      }
+    }
+  }
 }
 
 function parseJSON(text, label) {
@@ -175,13 +189,7 @@ Always respond with valid JSON only. No markdown fences. No extra text outside J
     { role: 'user', content: message },
   ];
 
-  const response = await client.post('chat/completions', {
-    model: MODEL,
-    max_tokens: 4000,
-    messages,
-  });
-
-  const raw = response.data.choices[0].message.content.trim();
+  const raw = await chat(null, 4000, messages);
   return parseJSON(raw, 'chatWithCV');
 }
 

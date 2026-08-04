@@ -17,7 +17,7 @@ async function extractWithGemini(rawHtml, url) {
                          .trim()
                          .substring(0, 30000);
 
-  const response = await gemini.post('chat/completions', {
+  const body = {
     model: 'gemini-2.0-flash',
     max_tokens: 2000,
     messages: [{
@@ -38,7 +38,20 @@ Return this exact JSON:
 
 If you cannot find a job posting, return: {"error": "No job posting found on this page"}`,
     }],
-  });
+  };
+
+  let delay = 8000, response;
+  for (let attempt = 1; attempt <= 4; attempt++) {
+    try {
+      response = await gemini.post('chat/completions', body);
+      break;
+    } catch (err) {
+      if (err.response?.status === 429 && attempt < 4) {
+        await new Promise(r => setTimeout(r, delay));
+        delay *= 2;
+      } else throw err;
+    }
+  }
 
   const raw    = response.data.choices[0].message.content.trim().replace(/```json|```/g, '').trim();
   const parsed = JSON.parse(raw);
