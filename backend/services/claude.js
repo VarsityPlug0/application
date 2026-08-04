@@ -1,17 +1,17 @@
 const axios = require('axios');
 
 const client = axios.create({
-  baseURL: 'https://api.deepseek.com/v1',
+  baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai/',
   headers: {
-    'Authorization': `Bearer ${process.env.DEEPSEEK_API_KEY}`,
+    'Authorization': `Bearer ${process.env.GOOGLE_API_KEY}`,
     'Content-Type': 'application/json',
   },
 });
 
-const MODEL = 'deepseek-chat';
+const MODEL = 'gemini-2.0-flash';
 
 async function chat(prompt, maxTokens = 2000) {
-  const response = await client.post('/chat/completions', {
+  const response = await client.post('chat/completions', {
     model: MODEL,
     max_tokens: maxTokens,
     messages: [{ role: 'user', content: prompt }],
@@ -50,7 +50,7 @@ Respond with valid JSON only (no markdown, no explanation):
 }
 
 async function tailorCV(cvText, jobDescription, matchAnalysis) {
-  const gaps = matchAnalysis?.gaps?.join(', ') || '';
+  const gaps     = matchAnalysis?.gaps?.join(', ') || '';
   const keywords = matchAnalysis?.keywords?.join(', ') || '';
 
   const text = await chat(`You are an expert CV writer. Rewrite the CV to better match this job description.
@@ -175,7 +175,7 @@ Always respond with valid JSON only. No markdown fences. No extra text outside J
     { role: 'user', content: message },
   ];
 
-  const response = await client.post('/chat/completions', {
+  const response = await client.post('chat/completions', {
     model: MODEL,
     max_tokens: 4000,
     messages,

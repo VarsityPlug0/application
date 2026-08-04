@@ -1,14 +1,14 @@
 const pdfParse = require('pdf-parse');
-const mammoth = require('mammoth');
-const fs = require('fs');
-const axios = require('axios');
+const mammoth  = require('mammoth');
+const fs       = require('fs');
+const axios    = require('axios');
 
 async function extractWithVision(buffer, mimeType = 'application/pdf') {
-  const base64 = buffer.toString('base64');
+  const base64   = buffer.toString('base64');
   const response = await axios.post(
-    'https://openrouter.ai/api/v1/chat/completions',
+    'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
     {
-      model: 'google/gemini-2.5-flash',
+      model: 'gemini-2.0-flash',
       messages: [{
         role: 'user',
         content: [
@@ -17,7 +17,7 @@ async function extractWithVision(buffer, mimeType = 'application/pdf') {
         ],
       }],
     },
-    { headers: { Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`, 'Content-Type': 'application/json' } }
+    { headers: { Authorization: `Bearer ${process.env.GOOGLE_API_KEY}`, 'Content-Type': 'application/json' } }
   );
   return response.data.choices[0].message.content.trim();
 }
@@ -27,7 +27,6 @@ async function parsePDF(filePath) {
   try {
     const data = await pdfParse(buffer);
     if (data.text && data.text.trim().length > 50) return data.text;
-    // Empty result — fall back to vision
     return await extractWithVision(buffer, 'application/pdf');
   } catch {
     return await extractWithVision(buffer, 'application/pdf');
