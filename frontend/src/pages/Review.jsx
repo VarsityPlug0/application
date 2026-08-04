@@ -108,8 +108,12 @@ export default function Review() {
   }
 
   const handleSave = async () => {
+    // Strip session-only `accepted` flag before persisting so sections always reload as accepted
+    const sectionsToSave = editedSections
+      ? editedSections.map(({ accepted, ...s }) => s)
+      : undefined
     await applicationsApi.update(id, {
-      tailoredCV:   editedSections ? { sections: editedSections } : undefined,
+      tailoredCV:   sectionsToSave ? { sections: sectionsToSave } : undefined,
       coverLetter:  coverLetter || undefined,
       notes:        notes,
     })
@@ -131,13 +135,20 @@ export default function Review() {
       if (Array.isArray(v)) return v.join('\n')
       return String(v)
     }
-    const sections = rawSections
+    const mapSection = s => ({
+      title: s.title,
+      text: toStr(s.edited || s.tailored || s.original).trim(),
+    })
+
+    let sections = rawSections
       .filter(s => s.accepted !== false)
-      .map(s => ({
-        title: s.title,
-        text: toStr(s.edited || s.tailored || s.original).trim(),
-      }))
+      .map(mapSection)
       .filter(s => s.text.length > 0)
+
+    // If user deselected everything, export all sections with content
+    if (sections.length === 0) {
+      sections = rawSections.map(mapSection).filter(s => s.text.length > 0)
+    }
 
     if (sections.length === 0) return null
 

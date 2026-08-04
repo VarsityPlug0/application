@@ -11,7 +11,7 @@ export default function BulletEditor({ sections, onChange }) {
 
   const build = (secs) => secs.map(s => ({
     ...s,
-    accepted: s.accepted !== false,
+    accepted: true, // always start accepted; toggle is session-only
     edited: toStr(s.edited || s.tailored || s.original),
   }))
 
@@ -71,7 +71,7 @@ export default function BulletEditor({ sections, onChange }) {
           </div>
 
           {expanded[i] && (
-            <div className="p-4 grid grid-cols-2 gap-4">
+            <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <p className="text-xs font-medium text-gray-500 mb-1">Original</p>
                 <div className="text-xs text-gray-600 bg-gray-50 rounded p-3 whitespace-pre-wrap min-h-[100px]">
