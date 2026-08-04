@@ -3,25 +3,97 @@
 @tailwind utilities;
 
 @layer base {
+  html { font-family: 'Inter', system-ui, sans-serif; }
+
   body {
-    @apply bg-gray-50 text-gray-900 antialiased;
+    background-color: #080d1c;
+    background-image:
+      radial-gradient(ellipse 90% 60% at 50% -10%, rgba(99,102,241,0.13) 0%, transparent 70%),
+      linear-gradient(rgba(255,255,255,0.012) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.012) 1px, transparent 1px);
+    background-size: 100% 100%, 48px 48px, 48px 48px;
+    @apply text-slate-200 antialiased min-h-screen;
+    padding-bottom: env(safe-area-inset-bottom);
   }
+
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.2); }
+
+  * { border-color: rgba(255,255,255,0.07); }
 }
+
+/* iOS safe area utilities */
+.pb-safe  { padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
+.bottom-safe { bottom: max(1.5rem, calc(1.5rem + env(safe-area-inset-bottom))); }
 
 @layer components {
   .btn-primary {
-    @apply bg-brand-600 hover:bg-brand-700 text-white font-medium px-4 py-2 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply inline-flex items-center justify-center font-semibold px-4 py-2 rounded-xl
+           text-white transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed
+           focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:ring-offset-2 focus:ring-offset-slate-950;
+    background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+    box-shadow: 0 1px 2px rgba(0,0,0,0.4), 0 0 0 1px rgba(99,102,241,0.3);
   }
+  .btn-primary:hover:not(:disabled) {
+    background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+    box-shadow: 0 4px 12px rgba(99,102,241,0.4), 0 0 0 1px rgba(99,102,241,0.4);
+    transform: translateY(-1px);
+  }
+  .btn-primary:active:not(:disabled) { transform: translateY(0); }
+
   .btn-secondary {
-    @apply bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 font-medium px-4 py-2 rounded-lg transition-colors;
+    @apply inline-flex items-center justify-center font-medium px-4 py-2 rounded-xl
+           text-slate-300 transition-all duration-200
+           border border-white/10 bg-white/5 hover:bg-white/10 hover:text-slate-100
+           focus:outline-none focus:ring-2 focus:ring-white/20;
   }
+
+  .btn-danger {
+    @apply inline-flex items-center justify-center font-semibold px-4 py-2 rounded-xl
+           text-white bg-red-500/80 hover:bg-red-500 border border-red-400/30
+           transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-red-500/50;
+  }
+
   .card {
-    @apply bg-white rounded-xl shadow-sm border border-gray-200 p-6;
+    @apply bg-slate-900/80 rounded-2xl border border-white/[0.07] p-6;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 1px 2px rgba(0,0,0,0.4), 0 8px 24px rgba(0,0,0,0.3);
   }
+
+  .card-sm {
+    @apply bg-slate-900/80 rounded-xl border border-white/[0.07] p-4;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 1px 2px rgba(0,0,0,0.4), 0 4px 12px rgba(0,0,0,0.3);
+  }
+
   .input {
-    @apply w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent;
+    @apply w-full rounded-xl px-3.5 py-2.5 text-sm bg-white/5 border border-white/10
+           text-slate-200 placeholder-slate-500
+           focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500/60
+           transition-all duration-200;
   }
+
   .textarea {
-    @apply w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent resize-none;
+    @apply w-full rounded-xl px-3.5 py-2.5 text-sm bg-white/5 border border-white/10
+           text-slate-200 placeholder-slate-500
+           focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500/60
+           transition-all duration-200 resize-none;
   }
+
+  /* Gradient text utility */
+  .text-gradient {
+    background: linear-gradient(135deg, #6366f1, #a78bfa);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  /* Status pills */
+  .status-draft     { @apply bg-slate-700/50 text-slate-400 border border-slate-600/40; }
+  .status-applied   { @apply bg-blue-500/15 text-blue-400 border border-blue-500/20; }
+  .status-interview { @apply bg-violet-500/15 text-violet-400 border border-violet-500/20; }
+  .status-offer     { @apply bg-emerald-500/15 text-emerald-400 border border-emerald-500/20; }
+  .status-rejected  { @apply bg-red-500/15 text-red-400 border border-red-500/20; }
 }

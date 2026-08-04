@@ -32,7 +32,6 @@ export default function NewApplication() {
       setStep('Analyzing CV match...')
       const { data: analysis } = await aiApi.analyze(selectedCV.id, jobData.description)
 
-      // Save match score and photo server-side (no localStorage)
       await applicationsApi.update(app.id, {
         matchScore: analysis.score,
         ...(photo ? { photoData: photo } : {}),
@@ -49,28 +48,34 @@ export default function NewApplication() {
 
   return (
     <div className="max-w-4xl mx-auto">
-      <h1 className="text-2xl font-bold mb-2">New Application</h1>
-      <p className="text-gray-500 mb-6">Upload your CV and add the job posting to get a tailored application.</p>
+      <div className="mb-8">
+        <h1 className="text-2xl font-bold text-slate-100">New Application</h1>
+        <p className="text-slate-500 text-sm mt-0.5">Upload your CV and add the job posting to get a tailored application.</p>
+      </div>
 
-      <div className="grid md:grid-cols-2 gap-6 mb-6">
+      <div className="grid md:grid-cols-2 gap-5 mb-5">
         <CVUpload onSelect={setSelectedCV} selectedCV={selectedCV} />
         <JobInput onJobLoaded={setJobData} />
       </div>
 
-      <div className="mb-6">
+      <div className="mb-8">
         <PhotoUpload photo={photo} onPhotoChange={setPhoto} />
       </div>
 
       {canAnalyze && (
         <div className="text-center">
-          <button onClick={handleAnalyze} disabled={loading} className="btn-primary px-8 py-3 text-base inline-flex items-center gap-2">
+          <button
+            onClick={handleAnalyze}
+            disabled={loading}
+            className="btn-primary px-8 py-3 text-base inline-flex items-center gap-2 disabled:opacity-50"
+          >
             {loading ? (
               <><Loader2 className="w-5 h-5 animate-spin" />{step || 'Analyzing...'}</>
             ) : (
               <><Zap className="w-5 h-5" />Analyze & Tailor CV</>
             )}
           </button>
-          <p className="text-gray-400 text-sm mt-2">This will analyze your CV match and prepare tailored sections.</p>
+          <p className="text-slate-600 text-sm mt-3">This will analyze your CV match and prepare tailored sections.</p>
         </div>
       )}
     </div>

@@ -34,19 +34,19 @@ export default function Review() {
   const location = useLocation()
   const navigate = useNavigate()
 
-  const [app, setApp]                   = useState(null)
-  const [analysis, setAnalysis]         = useState(location.state?.analysis || null)
-  const [tailored, setTailored]         = useState(null)
-  const [coverLetter, setCoverLetter]   = useState('')
+  const [app, setApp]                       = useState(null)
+  const [analysis, setAnalysis]             = useState(location.state?.analysis || null)
+  const [tailored, setTailored]             = useState(null)
+  const [coverLetter, setCoverLetter]       = useState('')
   const [editedSections, setEditedSections] = useState(null)
-  const [notes, setNotes]               = useState('')
-  const [notesSaved, setNotesSaved]     = useState(false)
-  const [loading, setLoading]           = useState(false)
-  const [step, setStep]                 = useState('')
-  const [saved, setSaved]               = useState(false)
-  const [tab, setTab]                   = useState('cv')
-  const [stylePreset, setStylePreset]   = useState('classic')
-  const [photo, setPhoto]               = useState(null)
+  const [notes, setNotes]                   = useState('')
+  const [notesSaved, setNotesSaved]         = useState(false)
+  const [loading, setLoading]               = useState(false)
+  const [step, setStep]                     = useState('')
+  const [saved, setSaved]                   = useState(false)
+  const [tab, setTab]                       = useState('cv')
+  const [stylePreset, setStylePreset]       = useState('classic')
+  const [photo, setPhoto]                   = useState(null)
 
   const jobData = location.state?.jobData
   const cvId    = location.state?.cvId
@@ -70,11 +70,7 @@ export default function Review() {
     setLoading(true)
     setStep('Tailoring CV...')
     try {
-      const { data } = await aiApi.tailor(
-        app.masterCVId || cvId,
-        app.jobDescription,
-        analysis
-      )
+      const { data } = await aiApi.tailor(app.masterCVId || cvId, app.jobDescription, analysis)
       setTailored(data)
       setEditedSections(data.sections)
       await applicationsApi.update(id, { tailoredCV: data })
@@ -91,12 +87,7 @@ export default function Review() {
     setLoading(true)
     setStep('Writing cover letter...')
     try {
-      const { data } = await aiApi.coverLetter(
-        app.masterCVId || cvId,
-        app.jobDescription,
-        app.jobTitle,
-        app.company
-      )
+      const { data } = await aiApi.coverLetter(app.masterCVId || cvId, app.jobDescription, app.jobTitle, app.company)
       setCoverLetter(data.coverLetter)
       await applicationsApi.update(id, { coverLetter: data.coverLetter })
     } catch (err) {
@@ -108,14 +99,13 @@ export default function Review() {
   }
 
   const handleSave = async () => {
-    // Strip session-only `accepted` flag before persisting so sections always reload as accepted
     const sectionsToSave = editedSections
       ? editedSections.map(({ accepted, ...s }) => s)
       : undefined
     await applicationsApi.update(id, {
-      tailoredCV:   sectionsToSave ? { sections: sectionsToSave } : undefined,
-      coverLetter:  coverLetter || undefined,
-      notes:        notes,
+      tailoredCV:  sectionsToSave ? { sections: sectionsToSave } : undefined,
+      coverLetter: coverLetter || undefined,
+      notes,
     })
     setSaved(true)
     setTimeout(() => setSaved(false), 2000)
@@ -135,53 +125,40 @@ export default function Review() {
       if (Array.isArray(v)) return v.join('\n')
       return String(v)
     }
-    const mapSection = s => ({
-      title: s.title,
-      text: toStr(s.edited || s.tailored || s.original).trim(),
-    })
+    const mapSection = s => ({ title: s.title, text: toStr(s.edited || s.tailored || s.original).trim() })
 
-    let sections = rawSections
-      .filter(s => s.accepted !== false)
-      .map(mapSection)
-      .filter(s => s.text.length > 0)
-
-    // If user deselected everything, export all sections with content
-    if (sections.length === 0) {
-      sections = rawSections.map(mapSection).filter(s => s.text.length > 0)
-    }
-
+    let sections = rawSections.filter(s => s.accepted !== false).map(mapSection).filter(s => s.text.length > 0)
+    if (sections.length === 0) sections = rawSections.map(mapSection).filter(s => s.text.length > 0)
     if (sections.length === 0) return null
 
-    const cvContent    = app.masterCV?.content || ''
+    const cvContent = app.masterCV?.content || ''
     const { candidateName, email, phone, linkedin } = extractContact(cvContent)
     const finalName    = candidateName !== 'Applicant' ? candidateName : (app.masterCV?.name || 'Applicant')
     const contactParts = [email, phone, linkedin].filter(Boolean)
 
-    const doc    = new jsPDF({ unit: 'mm', format: 'a4' })
-    const pageW  = doc.internal.pageSize.getWidth()
-    const pageH  = doc.internal.pageSize.getHeight()
-    const mL     = 20
-    const mR     = 20
-    const maxW   = pageW - mL - mR
-    const lh     = 5.2
-    let y        = 0
+    const doc   = new jsPDF({ unit: 'mm', format: 'a4' })
+    const pageW = doc.internal.pageSize.getWidth()
+    const pageH = doc.internal.pageSize.getHeight()
+    const mL = 20, mR = 20, maxW = pageW - mL - mR
+    const lh = 5.2
+    let y = 0
 
     const PALETTES = {
-      classic: { NAVY:[22,60,100],  STEEL:[52,100,148], LGRAY:[245,245,250], MGRAY:[150,150,150], BLACK:[30,30,30]  },
-      minimal: { NAVY:[20,20,20],   STEEL:[90,90,90],   LGRAY:[245,245,245], MGRAY:[140,140,140], BLACK:[20,20,20]  },
-      teal:    { NAVY:[0,77,77],    STEEL:[0,140,140],  LGRAY:[240,250,250], MGRAY:[120,150,150], BLACK:[20,40,40]  },
-      maroon:  { NAVY:[100,15,35],  STEEL:[165,30,55],  LGRAY:[250,242,244], MGRAY:[160,130,135], BLACK:[40,20,25]  },
-      dark:    { NAVY:[30,30,45],   STEEL:[100,85,175], LGRAY:[242,242,248], MGRAY:[130,130,160], BLACK:[25,25,35]  },
+      classic: { NAVY:[22,60,100],   STEEL:[52,100,148],  LGRAY:[245,245,250], MGRAY:[150,150,150], BLACK:[30,30,30]  },
+      minimal: { NAVY:[20,20,20],    STEEL:[90,90,90],    LGRAY:[245,245,245], MGRAY:[140,140,140], BLACK:[20,20,20]  },
+      teal:    { NAVY:[0,77,77],     STEEL:[0,140,140],   LGRAY:[240,250,250], MGRAY:[120,150,150], BLACK:[20,40,40]  },
+      maroon:  { NAVY:[100,15,35],   STEEL:[165,30,55],   LGRAY:[250,242,244], MGRAY:[160,130,135], BLACK:[40,20,25]  },
+      dark:    { NAVY:[30,30,45],    STEEL:[100,85,175],  LGRAY:[242,242,248], MGRAY:[130,130,160], BLACK:[25,25,35]  },
     }
     const { NAVY, STEEL, LGRAY, MGRAY, BLACK } = PALETTES[stylePreset] || PALETTES.classic
 
     const newPage = () => { doc.addPage(); y = 22 }
     const guard   = (need) => { if (y + need > pageH - 18) newPage() }
 
-    const HEADER_H  = photo ? 52 : 44
+    const HEADER_H   = photo ? 52 : 44
     const PHOTO_SIZE = 34
-    const PHOTO_X   = mL
-    const PHOTO_Y   = (HEADER_H - PHOTO_SIZE) / 2
+    const PHOTO_X    = mL
+    const PHOTO_Y    = (HEADER_H - PHOTO_SIZE) / 2
     const textStartX = photo ? mL + PHOTO_SIZE + 6 : 0
     const textAlign  = photo ? 'left' : 'center'
     const textX      = photo ? textStartX : pageW / 2
@@ -195,7 +172,7 @@ export default function Review() {
         doc.circle(PHOTO_X + PHOTO_SIZE / 2, PHOTO_Y + PHOTO_SIZE / 2, PHOTO_SIZE / 2 + 1, 'F')
         const fmt = photo.startsWith('data:image/png') ? 'PNG' : 'JPEG'
         doc.addImage(photo, fmt, PHOTO_X, PHOTO_Y, PHOTO_SIZE, PHOTO_SIZE, undefined, 'FAST')
-      } catch (_) { /* skip photo if format unsupported */ }
+      } catch (_) {}
     }
 
     doc.setFont('helvetica', 'bold')
@@ -215,15 +192,14 @@ export default function Review() {
       doc.setFont('helvetica', 'normal')
       doc.setFontSize(8.5)
       doc.setTextColor(200, 225, 245)
-      const contactLine = contactParts.join('   |   ')
-      const maxContactW = photo ? pageW - mR - textStartX : maxW
-      const wrapped = doc.splitTextToSize(contactLine, maxContactW)
+      const contactLine  = contactParts.join('   |   ')
+      const maxContactW  = photo ? pageW - mR - textStartX : maxW
+      const wrapped      = doc.splitTextToSize(contactLine, maxContactW)
       doc.text(wrapped[0], textX, photo ? PHOTO_Y + 32 : 37, { align: textAlign })
     }
 
     doc.setFillColor(...STEEL)
     doc.rect(0, HEADER_H, pageW, 1.5, 'F')
-
     y = HEADER_H + 10
     doc.setTextColor(...BLACK)
 
@@ -314,13 +290,10 @@ export default function Review() {
     const doc   = new jsPDF({ unit: 'mm', format: 'a4' })
     const pageW = doc.internal.pageSize.getWidth()
     const pageH = doc.internal.pageSize.getHeight()
-    const mL    = 25
-    const mR    = 25
-    const maxW  = pageW - mL - mR
-    const lh    = 6
-    let y       = 30
+    const mL = 25, mR = 25, maxW = pageW - mL - mR
+    const lh = 6
+    let y = 30
 
-    // Header
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(16)
     doc.setTextColor(22, 60, 100)
@@ -340,7 +313,6 @@ export default function Review() {
     doc.line(mL, y, pageW - mR, y)
     y += 10
 
-    // Job info
     if (app.jobTitle && app.jobTitle !== 'Unknown Position') {
       doc.setFont('helvetica', 'bold')
       doc.setFontSize(11)
@@ -349,14 +321,12 @@ export default function Review() {
       y += 8
     }
 
-    // Date
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(9)
     doc.setTextColor(120, 120, 120)
     doc.text(new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }), mL, y)
     y += 12
 
-    // Body
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(10.5)
     doc.setTextColor(30, 30, 30)
@@ -383,19 +353,32 @@ export default function Review() {
   }
 
   if (!app) {
-    return <div className="flex justify-center py-20"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-600" /></div>
+    return (
+      <div className="flex justify-center py-20">
+        <div className="w-8 h-8 rounded-full border-2 border-indigo-500/30 border-t-indigo-500 animate-spin" />
+      </div>
+    )
   }
+
+  const TABS = [
+    { key: 'cv',    label: 'Tailored CV'  },
+    { key: 'cover', label: 'Cover Letter' },
+    { key: 'notes', label: 'Notes'        },
+  ]
 
   return (
     <div className="max-w-4xl mx-auto">
       {/* Top bar */}
       <div className="flex flex-wrap items-start gap-3 mb-6">
-        <button onClick={() => navigate('/')} className="text-gray-400 hover:text-gray-600 mt-1 min-h-[44px] min-w-[44px] flex items-center justify-center">
+        <button
+          onClick={() => navigate('/')}
+          className="text-slate-500 hover:text-slate-300 transition-colors mt-1 p-2 rounded-lg hover:bg-white/5 min-h-[44px] min-w-[44px] flex items-center justify-center"
+        >
           <ArrowLeft className="w-5 h-5" />
         </button>
         <div className="flex-1 min-w-0">
-          <h1 className="text-lg sm:text-xl font-bold truncate">{app.jobTitle}</h1>
-          <p className="text-gray-500 text-sm truncate">{app.company}</p>
+          <h1 className="text-lg sm:text-xl font-bold text-slate-100 truncate">{app.jobTitle}</h1>
+          <p className="text-slate-500 text-sm truncate">{app.company}</p>
         </div>
         <div className="flex gap-2 flex-wrap">
           <button onClick={handleSave} className="btn-secondary text-sm flex items-center gap-1.5 min-h-[44px]">
@@ -424,16 +407,16 @@ export default function Review() {
       {analysis && <div className="mb-6"><ScoreCard analysis={analysis} /></div>}
 
       {/* Tabs */}
-      <div className="flex gap-2 mb-4 overflow-x-auto">
-        {[
-          { key: 'cv',    label: 'Tailored CV'    },
-          { key: 'cover', label: 'Cover Letter'   },
-          { key: 'notes', label: 'Notes'          },
-        ].map(t => (
+      <div className="flex gap-1.5 mb-5 overflow-x-auto pb-1">
+        {TABS.map(t => (
           <button
             key={t.key}
             onClick={() => setTab(t.key)}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${tab === t.key ? 'bg-brand-600 text-white' : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'}`}
+            className={`px-4 py-2 rounded-lg text-sm font-medium transition-all whitespace-nowrap ${
+              tab === t.key
+                ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
+                : 'text-slate-500 hover:text-slate-300 hover:bg-white/5 border border-transparent'
+            }`}
           >
             {t.label}
           </button>
@@ -441,9 +424,9 @@ export default function Review() {
       </div>
 
       {loading && (
-        <div className="card flex items-center gap-3 mb-4 text-brand-700">
-          <Loader2 className="w-5 h-5 animate-spin" />
-          <span className="text-sm font-medium">{step}</span>
+        <div className="card flex items-center gap-3 mb-4">
+          <Loader2 className="w-5 h-5 animate-spin text-indigo-400" />
+          <span className="text-sm font-medium text-indigo-300">{step}</span>
         </div>
       )}
 
@@ -451,30 +434,26 @@ export default function Review() {
       {tab === 'cv' && (
         <div>
           {!tailored ? (
-            <div className="card text-center py-8">
-              <p className="text-gray-500 mb-4">Your CV hasn't been tailored yet.</p>
-              <button onClick={handleTailorCV} disabled={loading} className="btn-primary inline-flex items-center gap-2">
-                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+            <div className="card text-center py-10">
+              <p className="text-slate-500 mb-5">Your CV hasn't been tailored yet.</p>
+              <button onClick={handleTailorCV} disabled={loading} className="btn-primary inline-flex items-center gap-2 disabled:opacity-50">
+                {loading && <Loader2 className="w-4 h-4 animate-spin" />}
                 Tailor My CV Now
               </button>
             </div>
           ) : (
             <div>
               <div className="flex items-center justify-between mb-3">
-                <p className="text-sm text-gray-500">Review each section. Green = included in final CV.</p>
+                <p className="text-sm text-slate-500">Green = included in final CV. Click to toggle.</p>
                 <button
                   onClick={handleTailorCV}
                   disabled={loading}
-                  className="btn-secondary text-xs flex items-center gap-1.5"
-                  title="Re-generate with AI"
+                  className="btn-secondary text-xs flex items-center gap-1.5 disabled:opacity-50"
                 >
                   <RotateCcw className="w-3.5 h-3.5" /> Retailor
                 </button>
               </div>
-              <BulletEditor
-                sections={tailored.sections}
-                onChange={setEditedSections}
-              />
+              <BulletEditor sections={tailored.sections} onChange={setEditedSections} />
             </div>
           )}
         </div>
@@ -484,9 +463,9 @@ export default function Review() {
       {tab === 'cover' && (
         <div>
           {!coverLetter ? (
-            <div className="card text-center py-8">
-              <p className="text-gray-500 mb-4">No cover letter generated yet.</p>
-              <button onClick={handleGenerateCoverLetter} disabled={loading} className="btn-primary inline-flex items-center gap-2">
+            <div className="card text-center py-10">
+              <p className="text-slate-500 mb-5">No cover letter generated yet.</p>
+              <button onClick={handleGenerateCoverLetter} disabled={loading} className="btn-primary inline-flex items-center gap-2 disabled:opacity-50">
                 <Mail className="w-4 h-4" /> Generate Cover Letter
               </button>
             </div>
@@ -505,7 +484,7 @@ export default function Review() {
                 company={app.company !== 'Unknown Company' ? app.company : ''}
               />
               <div className="mt-3 flex justify-end">
-                <button onClick={handleGenerateCoverLetter} disabled={loading} className="btn-secondary text-xs flex items-center gap-1.5">
+                <button onClick={handleGenerateCoverLetter} disabled={loading} className="btn-secondary text-xs flex items-center gap-1.5 disabled:opacity-50">
                   <RotateCcw className="w-3.5 h-3.5" /> Regenerate
                 </button>
               </div>
@@ -518,8 +497,8 @@ export default function Review() {
       {tab === 'notes' && (
         <div className="card">
           <div className="flex items-center gap-2 mb-3">
-            <StickyNote className="w-4 h-4 text-gray-400" />
-            <h3 className="font-medium text-sm">Application Notes</h3>
+            <StickyNote className="w-4 h-4 text-slate-500" />
+            <h3 className="font-medium text-sm text-slate-300">Application Notes</h3>
           </div>
           <textarea
             className="textarea min-h-[200px] text-sm"
@@ -535,7 +514,6 @@ export default function Review() {
         </div>
       )}
 
-      {/* AI Chat panel */}
       {(tailored || editedSections) && (
         <CVChat
           sections={editedSections || tailored?.sections || []}

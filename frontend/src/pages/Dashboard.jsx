@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { PlusCircle, FileText, Trash2, CheckSquare, Square, X } from 'lucide-react'
+import { PlusCircle, FileText, Trash2, CheckSquare, Square, X, Zap } from 'lucide-react'
 import { applicationsApi } from '../api'
 import ApplicationCard from '../components/ApplicationCard'
 import ConfirmModal from '../components/ConfirmModal'
@@ -13,7 +13,7 @@ export default function Dashboard() {
   const [selected, setSelected]     = useState(new Set())
   const [selectMode, setSelectMode] = useState(false)
   const [deleting, setDeleting]     = useState(false)
-  const [confirm, setConfirm]       = useState(null) // { type: 'single'|'bulk', id? }
+  const [confirm, setConfirm]       = useState(null)
 
   useEffect(() => {
     applicationsApi.list()
@@ -25,11 +25,8 @@ export default function Dashboard() {
   const handleStatusChange = async (id, status) => {
     const prev = apps.find(a => a.id === id)
     setApps(apps => apps.map(a => a.id === id ? { ...a, status } : a))
-    try {
-      await applicationsApi.update(id, { status })
-    } catch {
-      setApps(apps => apps.map(a => a.id === id ? { ...a, status: prev.status } : a))
-    }
+    try { await applicationsApi.update(id, { status }) }
+    catch { setApps(apps => apps.map(a => a.id === id ? { ...a, status: prev.status } : a)) }
   }
 
   const handleDelete = async (id) => {
@@ -45,75 +42,70 @@ export default function Dashboard() {
       setApps(prev => prev.filter(a => !selected.has(a.id)))
       setSelected(new Set())
       setSelectMode(false)
-    } finally {
-      setDeleting(false)
-      setConfirm(null)
-    }
+    } finally { setDeleting(false); setConfirm(null) }
   }
 
-  const toggleSelect = (id) => {
-    setSelected(prev => {
-      const s = new Set(prev)
-      s.has(id) ? s.delete(id) : s.add(id)
-      return s
-    })
-  }
+  const toggleSelect = (id) => setSelected(prev => {
+    const s = new Set(prev); s.has(id) ? s.delete(id) : s.add(id); return s
+  })
 
   const toggleSelectAll = () => {
-    const visibleIds = filtered.map(a => a.id)
-    const allSelected = visibleIds.every(id => selected.has(id))
-    if (allSelected) {
-      setSelected(prev => { const s = new Set(prev); visibleIds.forEach(id => s.delete(id)); return s })
-    } else {
-      setSelected(prev => { const s = new Set(prev); visibleIds.forEach(id => s.add(id)); return s })
-    }
+    const ids = filtered.map(a => a.id)
+    const all = ids.every(id => selected.has(id))
+    setSelected(prev => { const s = new Set(prev); ids.forEach(id => all ? s.delete(id) : s.add(id)); return s })
   }
-
-  const exitSelectMode = () => { setSelectMode(false); setSelected(new Set()) }
 
   const counts   = apps.reduce((acc, a) => ({ ...acc, [a.status]: (acc[a.status] || 0) + 1 }), {})
   const filtered = filter === 'all' ? apps : apps.filter(a => a.status === filter)
   const allVisibleSelected = filtered.length > 0 && filtered.every(a => selected.has(a.id))
 
-  if (loading) {
-    return <div className="flex justify-center py-20"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-600" /></div>
-  }
+  if (loading) return (
+    <div className="flex justify-center py-24">
+      <div className="w-8 h-8 rounded-full border-2 border-indigo-500/30 border-t-indigo-500 animate-spin" />
+    </div>
+  )
 
-  if (error) {
-    return <div className="text-center py-20 text-red-500">{error}</div>
-  }
+  if (error) return <div className="text-center py-20 text-red-400">{error}</div>
+
+  const STATS = [
+    { label: 'Applied',   key: 'applied',   from: '#3b82f6', to: '#6366f1' },
+    { label: 'Interview', key: 'interview', from: '#8b5cf6', to: '#ec4899' },
+    { label: 'Offer',     key: 'offer',     from: '#10b981', to: '#06b6d4' },
+    { label: 'Rejected',  key: 'rejected',  from: '#f97316', to: '#ef4444' },
+  ]
+
+  const FILTERS = ['all', 'applied', 'interview', 'offer', 'rejected', 'draft']
 
   return (
     <div>
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex items-center justify-between mb-8">
         <div>
-          <h1 className="text-2xl font-bold">Applications</h1>
-          <p className="text-gray-500 text-sm">{apps.length} total</p>
+          <h1 className="text-2xl font-bold text-slate-100">Applications</h1>
+          <p className="text-slate-500 text-sm mt-0.5">{apps.length} total tracked</p>
         </div>
         <div className="flex items-center gap-2">
           {apps.length > 0 && !selectMode && (
-            <button
-              onClick={() => setSelectMode(true)}
-              className="btn-secondary text-sm flex items-center gap-1.5"
-            >
+            <button onClick={() => setSelectMode(true)} className="btn-secondary text-sm gap-1.5">
               <CheckSquare className="w-4 h-4" /> Select
             </button>
           )}
-          <Link to="/new" className="btn-primary flex items-center gap-2">
-            <PlusCircle className="w-4 h-4" /> New Application
+          <Link to="/new" className="btn-primary gap-2">
+            <PlusCircle className="w-4 h-4" />
+            <span className="hidden xs:inline">New Application</span>
+            <span className="xs:hidden">New</span>
           </Link>
         </div>
       </div>
 
-      {/* Selection toolbar */}
+      {/* Select toolbar */}
       {selectMode && (
-        <div className="flex items-center gap-3 mb-4 p-3 bg-brand-50 border border-brand-200 rounded-xl">
-          <button onClick={toggleSelectAll} className="flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:text-brand-900">
+        <div className="flex items-center gap-3 mb-5 p-3 bg-indigo-500/10 border border-indigo-500/20 rounded-xl">
+          <button onClick={toggleSelectAll} className="flex items-center gap-1.5 text-sm font-medium text-indigo-400 hover:text-indigo-300">
             {allVisibleSelected ? <CheckSquare className="w-4 h-4" /> : <Square className="w-4 h-4" />}
             {allVisibleSelected ? 'Deselect all' : 'Select all'}
           </button>
-          <span className="text-sm text-gray-500">
+          <span className="text-sm text-slate-500">
             {selected.size > 0 ? `${selected.size} selected` : 'Click cards to select'}
           </span>
           <div className="ml-auto flex items-center gap-2">
@@ -121,13 +113,13 @@ export default function Dashboard() {
               <button
                 onClick={() => setConfirm({ type: 'bulk' })}
                 disabled={deleting}
-                className="flex items-center gap-1.5 bg-red-500 hover:bg-red-600 disabled:opacity-50 text-white text-sm font-medium px-3 py-1.5 rounded-lg transition-colors"
+                className="btn-danger text-sm gap-1.5 disabled:opacity-50"
               >
                 <Trash2 className="w-4 h-4" />
                 {deleting ? 'Deleting...' : `Delete ${selected.size}`}
               </button>
             )}
-            <button onClick={exitSelectMode} className="text-gray-400 hover:text-gray-600 p-1">
+            <button onClick={() => { setSelectMode(false); setSelected(new Set()) }} className="text-slate-500 hover:text-slate-300 p-1">
               <X className="w-4 h-4" />
             </button>
           </div>
@@ -137,28 +129,29 @@ export default function Dashboard() {
       {/* Stats */}
       {apps.length > 0 && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
-          {[
-            { label: 'Applied',   key: 'applied',   color: 'text-blue-600 bg-blue-50'    },
-            { label: 'Interview', key: 'interview', color: 'text-purple-600 bg-purple-50' },
-            { label: 'Offer',     key: 'offer',     color: 'text-green-600 bg-green-50'  },
-            { label: 'Rejected',  key: 'rejected',  color: 'text-red-600 bg-red-50'      },
-          ].map(({ label, key, color }) => (
-            <div key={key} className={`card p-4 ${color}`}>
-              <div className="text-2xl font-bold">{counts[key] || 0}</div>
-              <div className="text-sm">{label}</div>
+          {STATS.map(({ label, key, from, to }) => (
+            <div key={key} className="card-sm relative overflow-hidden">
+              <div className="absolute inset-0 opacity-5 rounded-xl"
+                style={{ background: `linear-gradient(135deg, ${from}, ${to})` }} />
+              <div className="text-2xl font-bold" style={{ background: `linear-gradient(135deg, ${from}, ${to})`, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+                {counts[key] || 0}
+              </div>
+              <div className="text-xs font-medium text-slate-400 mt-0.5">{label}</div>
             </div>
           ))}
         </div>
       )}
 
       {/* Filter tabs */}
-      <div className="flex gap-2 mb-4 overflow-x-auto pb-1">
-        {['all', 'applied', 'interview', 'offer', 'rejected', 'draft'].map(s => (
+      <div className="flex gap-1.5 mb-5 overflow-x-auto pb-1">
+        {FILTERS.map(s => (
           <button
             key={s}
             onClick={() => setFilter(s)}
-            className={`px-3 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition-colors ${
-              filter === s ? 'bg-brand-600 text-white' : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
+            className={`px-3 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap transition-all ${
+              filter === s
+                ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
+                : 'text-slate-500 hover:text-slate-300 hover:bg-white/5 border border-transparent'
             }`}
           >
             {s === 'all' ? `All (${apps.length})` : `${s.charAt(0).toUpperCase() + s.slice(1)} (${counts[s] || 0})`}
@@ -168,12 +161,14 @@ export default function Dashboard() {
 
       {/* Cards */}
       {filtered.length === 0 ? (
-        <div className="text-center py-16">
-          <FileText className="w-12 h-12 text-gray-300 mx-auto mb-4" />
-          <p className="text-gray-500 font-medium">No applications yet</p>
-          <p className="text-gray-400 text-sm mb-4">Start by creating your first tailored application</p>
-          <Link to="/new" className="btn-primary inline-flex items-center gap-2">
-            <PlusCircle className="w-4 h-4" /> Create First Application
+        <div className="text-center py-20">
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 mb-5">
+            <Zap className="w-7 h-7 text-indigo-400" />
+          </div>
+          <p className="text-slate-300 font-semibold text-lg">No applications yet</p>
+          <p className="text-slate-500 text-sm mt-1 mb-6">Create your first tailored application</p>
+          <Link to="/new" className="btn-primary gap-2">
+            <PlusCircle className="w-4 h-4" /> New Application
           </Link>
         </div>
       ) : (

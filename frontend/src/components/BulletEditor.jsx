@@ -19,11 +19,9 @@ export default function BulletEditor({ sections, onChange }) {
   const [expanded, setExpanded] = useState(() => Object.fromEntries(sections.map((_, i) => [i, true])))
   const prevLengthRef = useRef(sections.length)
 
-  // Sync when chat adds/updates sections from outside
   useEffect(() => {
     const updated = build(sections)
     setCurrent(updated)
-    // Auto-expand any newly added sections
     if (sections.length > prevLengthRef.current) {
       setExpanded(prev => {
         const next = { ...prev }
@@ -45,45 +43,61 @@ export default function BulletEditor({ sections, onChange }) {
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2.5">
       {current.map((section, i) => (
-        <div key={section.title + i} className={`border rounded-lg overflow-hidden ${section.accepted ? 'border-green-200' : 'border-gray-200'}`}>
+        <div
+          key={section.title + i}
+          className={`rounded-xl border overflow-hidden transition-colors ${
+            section.accepted
+              ? 'border-emerald-500/25 bg-emerald-500/5'
+              : 'border-white/[0.06] bg-slate-900/60'
+          }`}
+        >
           <div
-            className={`flex items-center justify-between p-3 cursor-pointer ${section.accepted ? 'bg-green-50' : 'bg-gray-50'}`}
+            className="flex items-center justify-between px-4 py-3 cursor-pointer"
             onClick={() => toggle(i)}
           >
-            <div>
-              <span className="font-medium text-sm">{section.title}</span>
+            <div className="min-w-0 flex-1">
+              <span className={`font-medium text-sm ${section.accepted ? 'text-slate-100' : 'text-slate-400'}`}>
+                {section.title}
+              </span>
               {section.changes && (
-                <p className="text-xs text-gray-500 mt-0.5">{section.changes}</p>
+                <p className="text-xs text-slate-500 mt-0.5 truncate">{section.changes}</p>
               )}
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0 ml-3">
               <button
                 onClick={(e) => { e.stopPropagation(); update(i, 'accepted', !section.accepted) }}
-                className={`p-1 rounded ${section.accepted ? 'text-green-600 hover:bg-green-100' : 'text-gray-400 hover:bg-gray-100'}`}
-                title={section.accepted ? 'Accepted' : 'Click to accept'}
+                className={`p-1.5 rounded-lg transition-all ${
+                  section.accepted
+                    ? 'text-emerald-400 bg-emerald-500/15 hover:bg-emerald-500/25'
+                    : 'text-slate-600 bg-white/5 hover:bg-white/10 hover:text-slate-400'
+                }`}
+                title={section.accepted ? 'Click to exclude' : 'Click to include'}
               >
-                {section.accepted ? <Check className="w-4 h-4" /> : <X className="w-4 h-4" />}
+                {section.accepted ? <Check className="w-3.5 h-3.5" /> : <X className="w-3.5 h-3.5" />}
               </button>
-              {expanded[i] ? <ChevronUp className="w-4 h-4 text-gray-400" /> : <ChevronDown className="w-4 h-4 text-gray-400" />}
+              {expanded[i]
+                ? <ChevronUp className="w-4 h-4 text-slate-600" />
+                : <ChevronDown className="w-4 h-4 text-slate-600" />
+              }
             </div>
           </div>
 
           {expanded[i] && (
-            <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <p className="text-xs font-medium text-gray-500 mb-1">Original</p>
-                <div className="text-xs text-gray-600 bg-gray-50 rounded p-3 whitespace-pre-wrap min-h-[100px]">
+            <div className="px-4 pb-4 grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-white/[0.05]">
+              <div className="pt-3">
+                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Original</p>
+                <div className="text-xs text-slate-400 bg-slate-800/60 border border-white/[0.05] rounded-lg p-3 whitespace-pre-wrap min-h-[100px] leading-relaxed">
                   {section.original || 'N/A'}
                 </div>
               </div>
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <p className="text-xs font-medium text-gray-500">Tailored (editable)</p>
+              <div className="pt-3">
+                <div className="flex items-center justify-between mb-2">
+                  <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Tailored (editable)</p>
                   <button
                     onClick={() => update(i, 'edited', toStr(section.tailored))}
-                    className="text-xs text-gray-400 hover:text-gray-600 flex items-center gap-1"
+                    className="text-xs text-slate-600 hover:text-slate-400 flex items-center gap-1 transition-colors"
                     title="Reset to AI suggestion"
                   >
                     <RotateCcw className="w-3 h-3" /> Reset

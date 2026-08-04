@@ -3,12 +3,12 @@ import { Link2, FileText, Loader2 } from 'lucide-react'
 import { jobsApi } from '../api'
 
 export default function JobInput({ onJobLoaded }) {
-  const [mode, setMode] = useState('url')
-  const [url, setUrl] = useState('')
-  const [text, setText] = useState('')
+  const [mode, setMode]         = useState('url')
+  const [url, setUrl]           = useState('')
+  const [text, setText]         = useState('')
   const [jobTitle, setJobTitle] = useState('')
-  const [company, setCompany] = useState('')
-  const [loading, setLoading] = useState(false)
+  const [company, setCompany]   = useState('')
+  const [loading, setLoading]   = useState(false)
 
   const handleScrape = async () => {
     if (!url.trim()) return
@@ -32,21 +32,22 @@ export default function JobInput({ onJobLoaded }) {
     onJobLoaded({ title: jobTitle, company, description: text, url: '' })
   }
 
+  const TAB_CLS = (active) =>
+    `flex-1 py-2 rounded-lg text-sm font-medium border transition-all flex items-center justify-center gap-1.5 ${
+      active
+        ? 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30'
+        : 'text-slate-500 hover:text-slate-300 border-white/[0.05] hover:border-white/10'
+    }`
+
   return (
     <div className="card">
-      <h2 className="font-semibold text-lg mb-4">Job Posting</h2>
+      <h2 className="font-semibold text-slate-100 mb-4">Job Posting</h2>
       <div className="flex gap-2 mb-4">
-        <button
-          onClick={() => setMode('url')}
-          className={`flex-1 py-2 rounded-lg text-sm font-medium border transition-colors ${mode === 'url' ? 'bg-brand-50 border-brand-500 text-brand-700' : 'border-gray-200 text-gray-600 hover:bg-gray-50'}`}
-        >
-          <Link2 className="w-4 h-4 inline mr-1" /> Job URL
+        <button onClick={() => setMode('url')} className={TAB_CLS(mode === 'url')}>
+          <Link2 className="w-3.5 h-3.5" /> Job URL
         </button>
-        <button
-          onClick={() => setMode('text')}
-          className={`flex-1 py-2 rounded-lg text-sm font-medium border transition-colors ${mode === 'text' ? 'bg-brand-50 border-brand-500 text-brand-700' : 'border-gray-200 text-gray-600 hover:bg-gray-50'}`}
-        >
-          <FileText className="w-4 h-4 inline mr-1" /> Paste Description
+        <button onClick={() => setMode('text')} className={TAB_CLS(mode === 'text')}>
+          <FileText className="w-3.5 h-3.5" /> Paste Description
         </button>
       </div>
 
@@ -59,8 +60,11 @@ export default function JobInput({ onJobLoaded }) {
             value={url}
             onChange={(e) => setUrl(e.target.value)}
           />
-          <button onClick={handleScrape} disabled={loading || !url.trim()} className="btn-primary w-full">
-            {loading ? <><Loader2 className="w-4 h-4 animate-spin inline mr-2" />Scraping...</> : 'Fetch Job Description'}
+          <button onClick={handleScrape} disabled={loading || !url.trim()} className="btn-primary w-full disabled:opacity-40">
+            {loading
+              ? <><Loader2 className="w-4 h-4 animate-spin inline mr-2" />Scraping...</>
+              : 'Fetch Job Description'
+            }
           </button>
         </div>
       )}
@@ -76,9 +80,12 @@ export default function JobInput({ onJobLoaded }) {
             rows={8}
             placeholder="Paste job description here..."
             value={text}
-            onChange={(e) => { setText(e.target.value); onJobLoaded({ title: jobTitle, company, description: e.target.value, url: '' }) }}
+            onChange={(e) => {
+              setText(e.target.value)
+              onJobLoaded({ title: jobTitle, company, description: e.target.value, url: '' })
+            }}
           />
-          <button onClick={handleManual} disabled={!text.trim()} className="btn-primary w-full">
+          <button onClick={handleManual} disabled={!text.trim()} className="btn-primary w-full disabled:opacity-40">
             Use This Job Description
           </button>
         </div>
