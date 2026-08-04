@@ -23,6 +23,7 @@ export default function Review() {
   const [saved, setSaved] = useState(false)
   const [tab, setTab] = useState('cv') // 'cv' | 'cover'
   const [stylePreset, setStylePreset] = useState('classic')
+  const [photo, setPhoto] = useState(null)
 
   const jobData = location.state?.jobData
   const cvId = location.state?.cvId
@@ -37,6 +38,8 @@ export default function Review() {
       }
       if (data.coverLetter) setCoverLetter(data.coverLetter)
     })
+    const saved = localStorage.getItem(`photo_${id}`)
+    if (saved) setPhoto(saved)
   }, [id])
 
   const handleTailorCV = async () => {
@@ -155,23 +158,44 @@ export default function Review() {
     const guard   = (need) => { if (y + need > pageH - 18) newPage() }
 
     // ── HEADER ────────────────────────────────────────────────
+    const HEADER_H = photo ? 52 : 44
+
     // Background
     doc.setFillColor(...NAVY)
-    doc.rect(0, 0, pageW, 44, 'F')
+    doc.rect(0, 0, pageW, HEADER_H, 'F')
+
+    // Profile photo (circular clip via square + clip path workaround — jsPDF uses addImage)
+    const PHOTO_SIZE = 34
+    const PHOTO_X = mL
+    const PHOTO_Y = (HEADER_H - PHOTO_SIZE) / 2
+    const textStartX = photo ? mL + PHOTO_SIZE + 6 : 0
+    const textAlign = photo ? 'left' : 'center'
+    const textX = photo ? textStartX : pageW / 2
+
+    if (photo) {
+      try {
+        // Draw white circle border
+        doc.setFillColor(255, 255, 255)
+        doc.circle(PHOTO_X + PHOTO_SIZE / 2, PHOTO_Y + PHOTO_SIZE / 2, PHOTO_SIZE / 2 + 1, 'F')
+        // Add image (jsPDF clips to rect — best approximation)
+        const fmt = photo.startsWith('data:image/png') ? 'PNG' : 'JPEG'
+        doc.addImage(photo, fmt, PHOTO_X, PHOTO_Y, PHOTO_SIZE, PHOTO_SIZE, undefined, 'FAST')
+      } catch (_) { /* skip photo if format unsupported */ }
+    }
 
     // Name
     doc.setFont('helvetica', 'bold')
-    doc.setFontSize(24)
+    doc.setFontSize(photo ? 20 : 24)
     doc.setTextColor(255, 255, 255)
-    doc.text(candidateName.toUpperCase(), pageW / 2, 18, { align: 'center' })
+    doc.text(candidateName.toUpperCase(), textX, photo ? PHOTO_Y + 10 : 18, { align: textAlign })
 
-    // Job target line (subtle)
+    // Job target line
     const targetJob = app.jobTitle && app.jobTitle !== 'Unknown Position' ? app.jobTitle : ''
     if (targetJob) {
       doc.setFont('helvetica', 'normal')
       doc.setFontSize(10)
       doc.setTextColor(160, 200, 235)
-      doc.text(targetJob, pageW / 2, 27, { align: 'center' })
+      doc.text(targetJob, textX, photo ? PHOTO_Y + 20 : 27, { align: textAlign })
     }
 
     // Contact row
@@ -180,15 +204,16 @@ export default function Review() {
       doc.setFontSize(8.5)
       doc.setTextColor(200, 225, 245)
       const contactLine = contactParts.join('   |   ')
-      const wrapped = doc.splitTextToSize(contactLine, maxW)
-      doc.text(wrapped[0], pageW / 2, 37, { align: 'center' })
+      const maxContactW = photo ? pageW - mR - textStartX : maxW
+      const wrapped = doc.splitTextToSize(contactLine, maxContactW)
+      doc.text(wrapped[0], textX, photo ? PHOTO_Y + 32 : 37, { align: textAlign })
     }
 
     // Steel accent bar under header
     doc.setFillColor(...STEEL)
-    doc.rect(0, 44, pageW, 1.5, 'F')
+    doc.rect(0, HEADER_H, pageW, 1.5, 'F')
 
-    y = 54
+    y = HEADER_H + 10
     doc.setTextColor(...BLACK)
 
     // ── BULLET RENDERER ───────────────────────────────────────
@@ -290,26 +315,28 @@ export default function Review() {
 
   return (
     <div className="max-w-4xl mx-auto">
-      <div className="flex items-center gap-3 mb-6">
-        <button onClick={() => navigate('/')} className="text-gray-400 hover:text-gray-600">
+      <div className="flex flex-wrap items-start gap-3 mb-6">
+        <button onClick={() => navigate('/')} className="text-gray-400 hover:text-gray-600 mt-1 min-h-[44px] min-w-[44px] flex items-center justify-center">
           <ArrowLeft className="w-5 h-5" />
         </button>
-        <div>
-          <h1 className="text-xl font-bold">{app.jobTitle}</h1>
-          <p className="text-gray-500 text-sm">{app.company}</p>
+        <div className="flex-1 min-w-0">
+          <h1 className="text-lg sm:text-xl font-bold truncate">{app.jobTitle}</h1>
+          <p className="text-gray-500 text-sm truncate">{app.company}</p>
         </div>
-        <div className="ml-auto flex gap-2">
-          <button onClick={handleSave} className="btn-secondary text-sm flex items-center gap-1.5">
+        <div className="flex gap-2 flex-wrap">
+          <button onClick={handleSave} className="btn-secondary text-sm flex items-center gap-1.5 min-h-[44px]">
             <Save className="w-4 h-4" />
-            {saved ? 'Saved!' : 'Save'}
+            <span className="hidden xs:inline">{saved ? 'Saved!' : 'Save'}</span>
           </button>
           {editedSections && (
-            <button onClick={handleDownloadPDF} className="btn-secondary text-sm flex items-center gap-1.5">
-              <Download className="w-4 h-4" /> Download PDF
+            <button onClick={handleDownloadPDF} className="btn-secondary text-sm flex items-center gap-1.5 min-h-[44px]">
+              <Download className="w-4 h-4" />
+              <span className="hidden xs:inline">Download PDF</span>
             </button>
           )}
-          <button onClick={handleMarkApplied} className="btn-primary text-sm flex items-center gap-1.5">
-            <FileCheck className="w-4 h-4" /> Mark Applied
+          <button onClick={handleMarkApplied} className="btn-primary text-sm flex items-center gap-1.5 min-h-[44px]">
+            <FileCheck className="w-4 h-4" />
+            <span className="hidden xs:inline">Mark Applied</span>
           </button>
         </div>
       </div>

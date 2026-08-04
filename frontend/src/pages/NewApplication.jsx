@@ -3,12 +3,14 @@ import { useNavigate } from 'react-router-dom'
 import { Loader2, Zap } from 'lucide-react'
 import CVUpload from '../components/CVUpload'
 import JobInput from '../components/JobInput'
+import PhotoUpload from '../components/PhotoUpload'
 import { aiApi, applicationsApi } from '../api'
 
 export default function NewApplication() {
   const navigate = useNavigate()
   const [selectedCV, setSelectedCV] = useState(null)
   const [jobData, setJobData] = useState(null)
+  const [photo, setPhoto] = useState(null)
   const [loading, setLoading] = useState(false)
   const [step, setStep] = useState('')
 
@@ -32,6 +34,7 @@ export default function NewApplication() {
 
       await applicationsApi.update(app.id, { matchScore: analysis.score })
 
+      if (photo) localStorage.setItem(`photo_${app.id}`, photo)
       navigate(`/review/${app.id}`, { state: { analysis, jobData, cvId: selectedCV.id } })
     } catch (err) {
       alert('Error: ' + (err.response?.data?.error || err.message))
@@ -49,6 +52,10 @@ export default function NewApplication() {
       <div className="grid md:grid-cols-2 gap-6 mb-6">
         <CVUpload onSelect={setSelectedCV} selectedCV={selectedCV} />
         <JobInput onJobLoaded={setJobData} />
+      </div>
+
+      <div className="mb-6">
+        <PhotoUpload photo={photo} onPhotoChange={setPhoto} />
       </div>
 
       {canAnalyze && (
